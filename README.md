@@ -2,6 +2,16 @@
 
 Eine Multiplayer-Webapp für gemeinsame Pokémon SoulLink-Runs. Die Webapp läuft im Browser; Supabase stellt Authentifizierung, PostgreSQL, RLS und Realtime bereit. LiveKit transportiert Bildschirm- und Kamerastreams.
 
+## Live-Version
+
+Die Produktionsversion ist unter **[soullink-hub-zeta.vercel.app](https://soullink-hub-zeta.vercel.app/)** erreichbar. Vercel hostet das Frontend; Authentifizierung, Datenbank und Realtime laufen über das bestehende Supabase-Projekt. LiveKit stellt die Videoverbindungen bereit.
+
+Für eine neue Vercel-Bereitstellung die GitHub-Integration mit diesem Repository verbinden und als Root Directory den Projektordner mit `package.json` auswählen. Vercel verwendet `npm run build` und `dist`. Unter **Settings → Environment Variables** müssen `VITE_SUPABASE_URL` und `VITE_SUPABASE_PUBLISHABLE_KEY` gesetzt sein. Nach Änderungen an Variablen ist ein neues Deployment erforderlich.
+
+In Supabase unter **Authentication → URL Configuration** muss die Produktionsadresse als **Site URL** sowie als erlaubte Redirect URL eingetragen sein. Für lokale Entwicklung `http://localhost:5173/**` zusätzlich behalten. Registrierung, E-Mail-Bestätigung und Passwort-Wiederherstellung nach Änderungen an diesen Einstellungen auf der Live-Adresse testen.
+
+Änderungen werden lokal committet und nach GitHub gepusht; Vercel erstellt daraufhin automatisch ein neues Deployment. Neue SQL-Migrationen müssen separat zuerst im richtigen Supabase-Projekt angewendet werden.
+
 ## Funktionen
 
 - Registrierung, E-Mail-Bestätigung, Anmeldung, Profil und Passwort-Wiederherstellung
@@ -28,7 +38,7 @@ Eine Multiplayer-Webapp für gemeinsame Pokémon SoulLink-Runs. Die Webapp läuf
    VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_DEIN_PUBLIC_KEY
    ```
 
-3. Die SQL-Migrationen müssen in Supabase bereits angewendet sein. Für eine neue Datenbank die Dateien aus `supabase/migrations` chronologisch im SQL Editor ausführen. Für dieses Update ist mindestens `202612050008_delete_run.sql` zusätzlich anzuwenden. Im SQL Editor den Dateiinhalt einfügen, nicht den Dateipfad.
+3. Die SQL-Migrationen müssen in Supabase bereits angewendet sein. Für eine neue Datenbank die Dateien aus `supabase/migrations` chronologisch im SQL Editor ausführen. Für den Button zum Schließen einer nicht gestarteten Lobby muss zusätzlich `202612050008_delete_run.sql` angewendet sein, falls diese Migration noch fehlt. Im SQL Editor den Dateiinhalt einfügen, nicht den Dateipfad.
 4. In Supabase **Authentication → URL Configuration** für Entwicklung `http://localhost:5173` und `http://localhost:5173/**` als Redirects zulassen.
 5. Starten:
 
