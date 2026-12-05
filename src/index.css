@@ -1,0 +1,10 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+:root { font-family: 'DM Sans',system-ui,sans-serif; color: #e8eaf2; background: #0a0c12; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+* { box-sizing: border-box; }
+html { min-width: 320px; min-height: 100%; background: #0a0c12; }
+body { min-width: 320px; min-height: 100vh; margin: 0; }
+button,input { font: inherit; }
+button:focus-visible,input:focus-visible { outline: 2px solid #aa95ff; outline-offset: 2px; }
+#root { min-height: 100vh; }
+::selection { color: #fff; background: #7257d5; }
