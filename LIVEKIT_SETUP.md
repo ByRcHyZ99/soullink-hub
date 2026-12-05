@@ -56,4 +56,12 @@ Die Funktion verwendet die authentifizierte Supabase-Session, prüft die Run-Mit
 4. Klicke **NDS-Bildschirm teilen** und wähle das Emulatorfenster. Für zwei übereinander angeordnete DS-Bildschirme wähle **Übereinander**, für nebeneinander angeordnete **Nebeneinander**; **Auto** erkennt anhand des Seitenverhältnisses.
 5. Optional **Kamera starten**. Jeder Browser muss die jeweilige Berechtigung erteilen.
 
+## Bildrate und Last
+
+Die Bildschirmfreigabe fragt jetzt bis zu 60 fps an und sendet einen einzelnen VP8-Bildstrom mit bis zu 60 fps; die Auflösung des geteilten Emulatorfensters wird dabei nicht heruntergesetzt. Das ist wichtig, weil der installierte LiveKit-JS-Client standardmäßig ein 15-fps-Bildschirmprofil verwendet. Die Kamera bleibt bei 360p; zusätzliche Simulcast- und Backup-Encoder sind für Kamera und Bildschirm deaktiviert, um CPU/GPU-Last zu sparen. LiveKit führt eigene Profile für 15 und 30 fps sowie eine Originalauflösung; die App konfiguriert die hier verwendete Rate explizit.
+
+Wenn zwei Konten samt zwei Emulatoren auf demselben Laptop laufen, konkurrieren beide Browser, Emulatoren und Kameras um dieselben CPU-, GPU- und Hardware-Encoder-Ressourcen. Das kann weiter zu Einbrüchen führen und bildet zwei getrennte Geräte nicht realistisch ab. Für den Vergleich die aktualisierte App in beiden Browsern neu laden, die LiveKit-Verbindung trennen und wieder verbinden und den Bildschirm erneut teilen. Der Sender muss die Bildschirmfreigabe nach einem Code-Update neu starten, damit die Encoder-Einstellungen greifen.
+
+60 fps sind ein Maximum, keine Garantie: Browser, Gerät, Encoder, Netzwerk und LiveKit passen die tatsächlich erreichbare Rate an. Bei hoher Netzwerklast kann das 6-Mbit/s-Bitrate-Limit außerdem zu Bildkompression führen; die Auflösung bleibt unangetastet.
+
 Falls es fehlschlägt, zeigt das Overlay jetzt den Fehlertext der Edge Function. Häufige Ursachen sind fehlende Secrets, nicht deployte Funktion, falsche `wss://`-URL oder ein Run ohne Mitgliedschaft des angemeldeten Kontos.

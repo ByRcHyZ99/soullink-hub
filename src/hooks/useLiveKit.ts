@@ -87,7 +87,14 @@ export function useLiveKit(runId: string) {
     }
     setError('')
     try {
-      await room.localParticipant.setCameraEnabled(true, { resolution: VideoPresets.h360.resolution }, { name: 'camera', source: Track.Source.Camera })
+      await room.localParticipant.setCameraEnabled(true, { resolution: VideoPresets.h360.resolution }, {
+        name: 'camera',
+        source: Track.Source.Camera,
+        // Avoid generating camera simulcast and compatibility backup layers;
+        // every participant displays this camera at a small overlay size.
+        simulcast: false,
+        backupCodec: false,
+      })
       const publication = room.localParticipant.getTrackPublication(Track.Source.Camera)
       if (publication) addPublication(publication, room.localParticipant.identity, true)
     } catch (reason) {
@@ -124,7 +131,9 @@ export function useLiveKit(runId: string) {
     setError('')
     try {
       const captureOptions = {
-        video: { frameRate: { ideal: 30, max: 30 } },
+        // Ask the browser for the emulator's full 60 Hz cadence. The browser
+        // may deliver fewer frames when the source/device cannot sustain it.
+        video: { frameRate: { ideal: 60, max: 60 } },
         audio: false,
         // Chromium: keep the current browser/desktop out of the picker where
         // possible, preventing the LiveKit preview from feeding back into itself.
@@ -139,6 +148,7 @@ export function useLiveKit(runId: string) {
       const stream = await navigator.mediaDevices.getDisplayMedia(captureOptions)
       const track = stream.getVideoTracks()[0]
       if (!track) throw new Error('Der Browser hat keinen Video-Track für die Bildschirmfreigabe geliefert.')
+      track.contentHint = 'motion'
       const sourceSettings = track.getSettings()
       const actualLayout = split === 'auto'
         ? (sourceSettings.height && sourceSettings.width && sourceSettings.height > sourceSettings.width ? 'vertical' : 'horizontal')
@@ -148,6 +158,13 @@ export function useLiveKit(runId: string) {
       const publication = await room.localParticipant.publishTrack(track, {
         name: publicationName,
         source: Track.Source.ScreenShare,
+        // LiveKit's screen-share default is 15 fps and enables extra
+        // simulcast/backup encoders. One 60 fps VP8 stream is enough for the
+        // small SoulLink rooms and leaves more CPU/GPU for melonDS.
+        videoCodec: 'vp8',
+        backupCodec: false,
+        simulcast: false,
+        screenShareEncoding: { maxBitrate: 6_000_000, maxFramerate: 60 },
       })
       track.addEventListener('ended', () => { void stopScreenShare() }, { once: true })
       if (publication.track) upsertFeed(room.localParticipant.identity, publicationName, publication.track, true)
