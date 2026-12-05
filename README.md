@@ -16,7 +16,7 @@ In Supabase unter **Authentication → URL Configuration** muss die Produktionsa
 
 - Registrierung, E-Mail-Bestätigung, Anmeldung, Profil und Passwort-Wiederherstellung
 - Runs erstellen, per Einladungscode beitreten und Lobby-Mitglieder anzeigen
-- Lobby-Regeln und Run-Start; Run-Besitzer können eine noch nicht gestartete Lobby samt Daten löschen
+- Lobby-Regeln und Run-Start; Mitglieder können eine Lobby verlassen, Run-Besitzer können den Run jederzeit samt Daten löschen
 - Pokémon-Team mit sechs Plätzen, Box und Status für lebende oder besiegte Pokémon
 - Begegnungsprotokoll mit spielbezogenen Fanggebiets-Vorschlägen aus der PokeAPI
 - Separates Live-Fenster mit synchronisierten Teams, melonDS-Bildschirmaufteilung und Kamera
@@ -38,7 +38,7 @@ In Supabase unter **Authentication → URL Configuration** muss die Produktionsa
    VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_DEIN_PUBLIC_KEY
    ```
 
-3. Die SQL-Migrationen müssen in Supabase bereits angewendet sein. Für eine neue Datenbank die Dateien aus `supabase/migrations` chronologisch im SQL Editor ausführen. Für den Button zum Schließen einer nicht gestarteten Lobby muss zusätzlich `202612050008_delete_run.sql` angewendet sein, falls diese Migration noch fehlt. Im SQL Editor den Dateiinhalt einfügen, nicht den Dateipfad.
+3. Die SQL-Migrationen müssen in Supabase bereits angewendet sein. Für eine neue Datenbank die Dateien aus `supabase/migrations` chronologisch im SQL Editor ausführen. Für Lobby verlassen und Run schließen muss zusätzlich `202612050009_run_close_and_leave.sql` angewendet sein, falls diese Migration noch fehlt. Im SQL Editor den Dateiinhalt einfügen, nicht den Dateipfad.
 4. In Supabase **Authentication → URL Configuration** für Entwicklung `http://localhost:5173` und `http://localhost:5173/**` als Redirects zulassen.
 5. Starten:
 

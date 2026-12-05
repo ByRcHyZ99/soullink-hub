@@ -118,6 +118,7 @@ export function RunPreparationPage({ run, profile, email, userId, onBack, onSign
       .on('postgres_changes', { event: '*', schema: 'public', table: 'player_pokemon', filter: `run_id=eq.${run.id}` }, () => { void loadData() })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'encounters', filter: `run_id=eq.${run.id}` }, () => { void loadData() })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'run_settings', filter: `run_id=eq.${run.id}` }, () => { void loadData() })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'run_players', filter: `run_id=eq.${run.id}` }, () => { void loadData() })
       .subscribe()
     return () => { void client.removeChannel(channel) }
   }, [loadData, run.id])
@@ -247,13 +248,25 @@ export function RunPreparationPage({ run, profile, email, userId, onBack, onSign
 
   async function closeRun() {
     if (!supabase || !isOwner) return
-    const confirmation = window.confirm(`Lobby „${run.name}“ wirklich dauerhaft schließen und Run samt Einträgen löschen? Diese Aktion kann nicht rückgängig gemacht werden.`)
+    const confirmation = window.confirm(`„${run.name}“ samt Mitgliedern und allen Run-Daten dauerhaft löschen? Diese Aktion kann nicht rückgängig gemacht werden.`)
     if (!confirmation) return
     setSaving(true)
     setError('')
     const { error: closeError } = await supabase.rpc('delete_run', { p_run_id: run.id })
     setSaving(false)
     if (closeError) setError(closeError.message)
+    else onBack()
+  }
+
+  async function leaveRun() {
+    if (!supabase || isOwner) return
+    if (runStatus === 'active') return
+    if (!window.confirm(`„${run.name}“ wirklich verlassen? Deine Pokémon und Begegnungen aus dieser noch nicht gestarteten Lobby werden entfernt.`)) return
+    setSaving(true)
+    setError('')
+    const { error: leaveError } = await supabase.rpc('leave_run', { p_run_id: run.id })
+    setSaving(false)
+    if (leaveError) setError(leaveError.message)
     else onBack()
   }
 
@@ -288,7 +301,7 @@ export function RunPreparationPage({ run, profile, email, userId, onBack, onSign
       <header className="topbar"><div className="breadcrumb"><button type="button" onClick={onBack}>Meine Runs</button><span>/</span><strong>{run.name}</strong></div><div className="connection"><i /> {tab === 'play' ? 'RUN LÄUFT' : 'LOBBY'}</div></header>
       <div className="page-content preparation-page">
         <button type="button" className="detail-back" onClick={onBack}><ArrowLeft size={15} /> Zurück zu meinen Runs</button>
-        <div className="run-detail-heading"><div><span className="eyebrow">{tab === 'play' ? 'ABENTEUER AKTIV' : 'RUN LOBBY'}</span><h1>{run.name}</h1><p className="muted">{run.game} · {members.length} {members.length === 1 ? 'Mitglied' : 'Mitglieder'} · Code {run.join_code}</p></div><div className="welcome-mark"><Swords size={30} /></div></div>
+        <div className="run-detail-heading"><div><span className="eyebrow">{tab === 'play' ? 'ABENTEUER AKTIV' : 'RUN LOBBY'}</span><h1>{run.name}</h1><p className="muted">{run.game} · {members.length} {members.length === 1 ? 'Mitglied' : 'Mitglieder'} · Code {run.join_code}</p></div><div className="run-heading-actions">{isOwner ? <button className="button button-danger" type="button" onClick={() => void closeRun()} disabled={saving}><Trash2 size={15} />{saving ? 'Wird geschlossen…' : runStatus === 'active' ? 'Run dauerhaft löschen' : 'Lobby dauerhaft löschen'}</button> : runStatus === 'lobby' ? <button className="button button-secondary" type="button" onClick={() => void leaveRun()} disabled={saving}><LogOut size={15} />{saving ? 'Wird verlassen…' : 'Lobby verlassen'}</button> : null}<div className="welcome-mark"><Swords size={30} /></div></div></div>
         {error && <div className="notice error" role="alert">{error}</div>}{liveWindowError && <div className="notice error" role="alert">{liveWindowError}</div>}
         {notice && <div className="notice success" role="status">{notice}<button type="button" onClick={() => setNotice('')}>×</button></div>}
         <nav className="prep-tabs" aria-label="Run-Bereiche">{navItems.map((item) => <button key={item.id} type="button" className={tab === item.id ? 'selected' : ''} onClick={() => setTab(item.id)}><item.icon size={15} />{item.label}</button>)}</nav>
@@ -298,7 +311,6 @@ export function RunPreparationPage({ run, profile, email, userId, onBack, onSign
               <article className="panel prep-card"><div className="prep-card-title"><span className="panel-icon purple"><Users size={18} /></span><div><h2>Deine Lobby</h2><p>{members.length} Spieler in diesem Run</p></div></div>
                 <div className="member-list prep-members">{members.map((member) => <div className="member-row" key={member.user_id}><div className="avatar">{member.username.slice(0, 1).toUpperCase()}</div><div className="member-name"><strong>{member.username}{member.user_id === userId ? ' (du)' : ''}</strong><span>Seit {new Date(member.joined_at).toLocaleDateString('de-DE')}</span></div><span className={`role-badge ${member.role}`}>{member.role === 'owner' ? <><Crown size={13} /> Host</> : <><Users size={13} /> Mitglied</>}</span></div>)}</div>
                 <div className="invite-inline"><div><span className="eyebrow">EINLADUNGSCODE</span><strong>{run.join_code}</strong></div><button className="button button-secondary" type="button" onClick={() => void copyInviteCode()}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Kopiert' : 'Code kopieren'}</button></div>
-                {isOwner && runStatus === 'lobby' && <button className="button button-danger close-run-button" type="button" onClick={() => void closeRun()} disabled={saving}><Trash2 size={15} />Lobby schließen und Run löschen</button>}
               </article>
               <article className="panel prep-card"><div className="prep-card-title"><span className="panel-icon blue"><Shield size={18} /></span><div><h2>Vorbereitung</h2><p>Alles bereit für euren Run?</p></div></div>
                 <ul className="readiness-list"><li><Check size={15} /> Run erstellt: {run.game}</li><li><Check size={15} /> {members.length} {members.length === 1 ? 'Spieler' : 'Spieler'} in der Lobby</li><li className={rules.some((rule) => rule.enabled) ? '' : 'muted-item'}><Check size={15} /> {rules.filter((rule) => rule.enabled).length} aktive Regeln</li></ul>

@@ -265,7 +265,7 @@ function App() {
       profile={profile}
       email={session.user.email ?? ''}
       userId={session.user.id}
-      onBack={() => setSelectedRun(null)}
+      onBack={() => { setSelectedRun(null); setRefreshRuns((value) => value + 1) }}
       onSignOut={signOut}
     />
   }

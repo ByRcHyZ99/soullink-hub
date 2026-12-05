@@ -38,13 +38,13 @@ Der Dump ist eine zusätzliche Sicherung, ersetzt aber nicht die von Supabase ve
 
 ## 3. Neue Datenbankmigration anwenden
 
-Für die neue Funktion **Lobby schließen** muss `supabase/migrations/202612050008_delete_run.sql` zuerst angewendet werden:
+Für **Lobby verlassen** und **Run schließen** muss `supabase/migrations/202612050009_run_close_and_leave.sql` angewendet werden:
 
 1. Im Supabase Dashboard **SQL Editor → New query** öffnen.
-2. Den vollständigen Inhalt der Datei `supabase/migrations/202612050008_delete_run.sql` öffnen und kopieren. Nur den SQL-Inhalt einfügen, nicht den Dateipfad.
+2. Den vollständigen Inhalt der Datei `supabase/migrations/202612050009_run_close_and_leave.sql` öffnen und kopieren. Nur den SQL-Inhalt einfügen, nicht den Dateipfad.
 3. Projekt-ID oben kontrollieren; dann **Run** ausführen.
-4. `Success` prüfen. Die Funktion darf nur vom Run-Besitzer aufgerufen werden. Der Button wird nur für Besitzer in noch nicht gestarteten Lobbys angezeigt.
-5. Mit Test-Run prüfen: Besitzer kann löschen; Mitglied kann es nicht; ein gestarteter Run wird abgewiesen. Erst danach echte Daten verwenden.
+4. `Success` prüfen. Nur der Run-Besitzer kann den Run löschen. Mitglieder können noch nicht gestartete Lobbys verlassen; dabei werden ihre Pokémon und Begegnungen aus dieser Lobby entfernt. Bei bereits gestarteten Runs ist Verlassen über diese Aktion gesperrt.
+5. Mit einem Test-Run prüfen: Besitzer kann mit mehreren Mitgliedern löschen; Mitglied kann den Run nicht löschen, kann aber die Lobby verlassen. Nach dem Verlassen verschwindet es bei den anderen Teilnehmern aus der Mitgliederliste. Erst danach echte Daten verwenden.
 
 Vor dem öffentlichen Start sollten alle im Ordner `supabase/migrations` vorhandenen Migrationen in der vorgesehenen Reihenfolge im Projekt angewendet sein. Bereits angewendete Migrationen nicht nochmals blind ausführen.
 
