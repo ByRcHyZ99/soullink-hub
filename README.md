@@ -16,7 +16,7 @@ In Supabase unter **Authentication → URL Configuration** muss die Produktionsa
 
 - Registrierung, E-Mail-Bestätigung, Anmeldung, Profil und Passwort-Wiederherstellung
 - Runs erstellen, per Einladungscode beitreten und Lobby-Mitglieder anzeigen
-- Lobby-Regeln und Run-Start; Mitglieder können eine Lobby verlassen, Run-Besitzer können den Run jederzeit samt Daten löschen
+- Lobby-Regeln und Run-Start; Mitglieder können eine nicht gestartete Lobby verlassen, Run-Besitzer können eine Lobby auch mit mehreren Mitspielern schließen
 - Pokémon-Team mit sechs Plätzen, Box und Status für lebende oder besiegte Pokémon
 - Begegnungsprotokoll mit spielbezogenen Fanggebiets-Vorschlägen aus der PokeAPI
 - Separates Live-Fenster mit synchronisierten Teams, melonDS-Bildschirmaufteilung und Kamera

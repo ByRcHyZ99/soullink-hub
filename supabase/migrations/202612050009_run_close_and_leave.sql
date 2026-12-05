@@ -1,4 +1,5 @@
--- Hosts can delete a run at any point. Members can leave an unstarted lobby.
+-- Owners can delete an unstarted lobby even after members have joined.
+-- Members can leave an unstarted lobby.
 
 create or replace function public.delete_run(p_run_id uuid)
 returns void
@@ -18,6 +19,13 @@ begin
       and rp.role = 'owner'
   ) then
     raise exception 'Only the run owner can close this run';
+  end if;
+
+  if exists (
+    select 1 from public.run_settings rs
+    where rs.run_id = p_run_id and rs.status = 'active'
+  ) then
+    raise exception 'Active runs cannot be deleted from the lobby';
   end if;
 
   delete from public.runs where id = p_run_id;
