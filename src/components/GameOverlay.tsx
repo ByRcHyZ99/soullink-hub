@@ -25,6 +25,7 @@ export function GameOverlay({ runId, runName, game, members, pokemon, deathCount
   const ownFeeds = feeds.filter((feed) => feed.identity === userId)
   const ownCamera = ownFeeds.some((feed) => feed.name === 'camera')
   const ownScreen = ownFeeds.some((feed) => feed.name.startsWith('nds-source-'))
+  const playerColumns = members.length >= 4 ? 2 : Math.max(1, members.length)
 
   async function toggleCamera() {
     setActionError('')
@@ -65,7 +66,7 @@ export function GameOverlay({ runId, runName, game, members, pokemon, deathCount
     {(error || actionError) && <div className="notice error overlay-error" role="alert">{actionError || error}</div>}
     <div className="overlay-help"><MonitorUp size={14} /> Teile im Browser-Auswahldialog nur das melonDS-Fenster mit horizontal angeordneten DS-Bildschirmen, nicht den gesamten Monitor.</div>
 
-    <div className="overlay-players">
+    <div className={`overlay-players overlay-players-${playerColumns}`}>
       {members.map((member) => {
         const party = pokemon.filter((entry) => entry.user_id === member.user_id && entry.party_slot !== null)
           .sort((a, b) => (a.party_slot ?? 0) - (b.party_slot ?? 0))
@@ -94,8 +95,8 @@ function OverlayPlayer({ runId, member, party, feeds, deathCount, local }: {
   async function adjustDeathCount(delta: -1 | 1) {
     if (!supabase) return
     setCounterError('')
-    const { error: rpcError } = await supabase.rpc('adjust_death_count', { p_run_id: runId, p_user_id: member.user_id, p_delta: delta })
-    if (rpcError) setCounterError('Todeszähler nicht gespeichert. Datenbankmigration ausführen.')
+    const { error: rpcError } = await supabase.rpc('adjust_player_death_count', { p_run_id: runId, p_user_id: member.user_id, p_delta: delta })
+    if (rpcError) setCounterError(`Todeszähler nicht gespeichert: ${rpcError.message}`)
   }
 
   return <article className="overlay-player">
@@ -155,8 +156,15 @@ function TrackVideo({ feed, screenIndex, screenLayout }: { feed: LiveFeed; scree
       const vertical = screenLayout === 'vertical'
       const combinedAspect = vertical ? 2 / 3 : 8 / 3
       const sourceAspect = sourceWidth / sourceHeight
-      const regionWidth = sourceAspect > combinedAspect ? Math.floor(sourceHeight * combinedAspect) : sourceWidth
-      const regionHeight = sourceAspect > combinedAspect ? sourceHeight : Math.floor(sourceWidth / combinedAspect)
+      // For horizontal melonDS, keep the full captured width. Cropping the
+      // combined frame to 8:3 trims both outer edges when the emulator window
+      // itself is wider, cutting off the battle UI. If the capture is taller,
+      // trim only outer letterboxing vertically; otherwise contain the whole
+      // frame in the 4:3 screen viewport.
+      const cropOuterSides = vertical && sourceAspect > combinedAspect
+      const cropOuterBars = !vertical && sourceAspect < combinedAspect
+      const regionWidth = cropOuterSides ? Math.floor(sourceHeight * combinedAspect) : sourceWidth
+      const regionHeight = cropOuterBars ? Math.floor(sourceWidth / combinedAspect) : sourceHeight
       const regionX = Math.floor((sourceWidth - regionWidth) / 2)
       const regionY = Math.floor((sourceHeight - regionHeight) / 2)
       const cropWidth = vertical ? regionWidth : Math.floor(regionWidth / 2)
