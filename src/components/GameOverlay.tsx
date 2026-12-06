@@ -2,16 +2,18 @@ import { useMemo, useRef, useState, useEffect } from 'react'
 import { Camera, CameraOff, Expand, Gamepad2, Link2, MonitorUp, Wifi, WifiOff } from 'lucide-react'
 import { useLiveKit, type LiveFeed } from '../hooks/useLiveKit'
 import { PokemonArtwork } from './PokemonArtwork'
+import { supabase } from '../services/supabase'
 
 type Member = { user_id: string; username: string; role: string; joined_at: string }
 type Pokemon = { id: string; user_id: string | null; species_id: number | null; species_name: string | null; nickname: string | null; party_slot: number | null; status: 'alive' | 'dead' }
 
-export function GameOverlay({ runId, runName, game, members, pokemon, userId, onManageTeam, onEncounters }: {
+export function GameOverlay({ runId, runName, game, members, pokemon, deathCounts, userId, onManageTeam, onEncounters }: {
   runId: string
   runName: string
   game: string
   members: Member[]
   pokemon: Pokemon[]
+  deathCounts: { user_id: string; dead_count: number }[]
   userId: string
   onManageTeam: () => void
   onEncounters: () => void
@@ -71,7 +73,7 @@ export function GameOverlay({ runId, runName, game, members, pokemon, userId, on
         const party = pokemon.filter((entry) => entry.user_id === member.user_id && entry.party_slot !== null)
           .sort((a, b) => (a.party_slot ?? 0) - (b.party_slot ?? 0))
         const playerFeeds = feeds.filter((feed) => feed.identity === member.user_id)
-        return <OverlayPlayer key={member.user_id} member={member} party={party} feeds={playerFeeds} local={member.user_id === userId} />
+        return <OverlayPlayer key={member.user_id} runId={runId} member={member} party={party} feeds={playerFeeds} deathCount={deathCounts.find((entry) => entry.user_id === member.user_id)?.dead_count ?? 0} local={member.user_id === userId} />
       })}
     </div>
 
@@ -79,21 +81,31 @@ export function GameOverlay({ runId, runName, game, members, pokemon, userId, on
   </section>
 }
 
-function OverlayPlayer({ member, party, feeds, local }: {
+function OverlayPlayer({ runId, member, party, feeds, deathCount, local }: {
+  runId: string
   member: Member
   party: Pokemon[]
   feeds: LiveFeed[]
+  deathCount: number
   local: boolean
 }) {
   const screenFeed = feeds.find((feed) => feed.name.startsWith('nds-source-'))
   const screenLayout = screenFeed?.name.endsWith('vertical') ? 'vertical' : 'horizontal'
   const cameraFeed = feeds.find((feed) => feed.name === 'camera')
   const partySlots = useMemo(() => Array.from({ length: 6 }, (_, index) => party.find((entry) => entry.party_slot === index + 1)), [party])
+  const [counterError, setCounterError] = useState('')
+  async function adjustDeathCount(delta: -1 | 1) {
+    if (!supabase) return
+    setCounterError('')
+    const { error: rpcError } = await supabase.rpc('adjust_death_count', { p_run_id: runId, p_delta: delta })
+    if (rpcError) setCounterError('Todeszähler nicht gespeichert. Datenbankmigration ausführen.')
+  }
 
   return <article className="overlay-player">
-    <header className="overlay-player-header"><div className="overlay-player-name"><span className="avatar">{member.username.slice(0, 1).toUpperCase()}</span><div><strong>{member.username}{local ? ' · DU' : ''}</strong><small>{party.length}/6 Pokémon im Team</small></div></div><div className="overlay-party" aria-label={`Team von ${member.username}`}>{partySlots.map((entry, index) => <PartySlot key={index} pokemon={entry} />)}</div></header>
+    <header className="overlay-player-header"><div className="overlay-player-name"><span className="avatar">{member.username.slice(0, 1).toUpperCase()}</span><div><strong>{member.username}{local ? ' · DU' : ''}</strong><small>{party.length}/6 Pokémon im Team</small></div></div></header>
     <div className="nds-main-screen"><FeedView feed={screenFeed} screenIndex={0} screenLayout={screenLayout} title="HAUPTBILDSCHIRM" empty="Warte auf den geteilten NDS-Bildschirm" /></div>
-    <div className="nds-bottom-row"><div className="nds-lower-screen"><FeedView feed={screenFeed} screenIndex={1} screenLayout={screenLayout} title="UNTERER NDS-BILDSCHIRM" empty="Der zweite Bildschirm erscheint hier" /></div><div className="nds-camera"><FeedView feed={cameraFeed} title="KAMERA" empty="Kamera noch nicht gestartet" /></div></div>
+    <div className="overlay-party" aria-label={`Team von ${member.username}`}>{partySlots.map((entry, index) => <PartySlot key={index} pokemon={entry} />)}</div>
+    <div className="nds-bottom-row"><div className="nds-lower-screen"><FeedView feed={screenFeed} screenIndex={1} screenLayout={screenLayout} title="UNTERER NDS-BILDSCHIRM" empty="Der zweite Bildschirm erscheint hier" /></div><div className="nds-camera"><FeedView feed={cameraFeed} title="KAMERA" empty="Kamera noch nicht gestartet" /><div className="death-counter" aria-label={`${deathCount} tote Pokémon`}><span aria-hidden="true">🪦</span><strong>{deathCount}</strong><button type="button" title="Todeszähler verringern" aria-label="Todeszähler verringern" disabled={deathCount === 0} onClick={() => void adjustDeathCount(-1)}>−</button><button type="button" title="Todeszähler erhöhen" aria-label="Todeszähler erhöhen" onClick={() => void adjustDeathCount(1)}>+</button></div>{counterError && <span className="death-counter-error" role="status">{counterError}</span>}</div></div>
   </article>
 }
 
@@ -102,6 +114,7 @@ function PartySlot({ pokemon }: { pokemon?: Pokemon }) {
   return <span className={`party-pokemon ${pokemon.status === 'dead' ? 'dead' : ''}`} title={`${pokemon.nickname || pokemon.species_name || 'Pokémon'}${pokemon.status === 'dead' ? ' · Besiegt' : ''}`}>
     <PokemonArtwork name={pokemon.species_name} pokedexId={pokemon.species_id} />
     <small>{pokemon.nickname || pokemon.species_name || `#${pokemon.species_id ?? ''}`}</small>
+    <span className="party-details">{pokemon.species_name || 'Pokémon'}{pokemon.status === 'dead' ? ' · Besiegt' : ''}</span>
     {pokemon.status === 'dead' && <i className="party-dead-mark" aria-label="Besiegt">†</i>}
   </span>
 }
@@ -126,13 +139,23 @@ function TrackVideo({ feed, screenIndex, screenLayout }: { feed: LiveFeed; scree
     }
     container.replaceChildren(element)
     let disposed = false
-      let lastSize = ''
+    let frameId = 0
       const updateCrop = () => {
       if (disposed || !(element instanceof HTMLVideoElement) || screenIndex === undefined || !screenLayout) return
       const sourceWidth = element.videoWidth
       const sourceHeight = element.videoHeight
       const box = container.getBoundingClientRect()
-      if (!sourceWidth || !sourceHeight || !box.width || !box.height) return
+      if (!sourceWidth || !sourceHeight || !box.width || !box.height) {
+        element.style.width = '100%'
+        element.style.height = '100%'
+        element.style.left = '0'
+        element.style.top = '0'
+        element.style.maxWidth = '100%'
+        element.style.maxHeight = '100%'
+        element.style.objectFit = 'contain'
+        element.style.opacity = '0'
+        return
+      }
       const vertical = screenLayout === 'vertical'
       const combinedAspect = vertical ? 2 / 3 : 8 / 3
       const sourceAspect = sourceWidth / sourceHeight
@@ -153,21 +176,46 @@ function TrackVideo({ feed, screenIndex, screenLayout }: { feed: LiveFeed; scree
       element.style.maxHeight = 'none'
       element.style.objectFit = 'fill'
     }
+    const revealOnNextFrame = () => {
+      if (!(element instanceof HTMLVideoElement)) return
+      if (element.requestVideoFrameCallback) {
+        if (frameId) element.cancelVideoFrameCallback?.(frameId)
+        frameId = element.requestVideoFrameCallback(() => {
+          frameId = 0
+          if (!disposed) element.style.opacity = '1'
+        })
+      } else {
+        element.addEventListener('playing', () => { if (!disposed) element.style.opacity = '1' }, { once: true })
+      }
+    }
+    const onVideoResize = () => {
+      if (element instanceof HTMLVideoElement) element.style.opacity = '0'
+      updateCrop()
+      revealOnNextFrame()
+    }
+    const onTrackMute = () => { element.style.opacity = '0' }
+    const onTrackUnmute = () => { element.style.opacity = '0'; updateCrop(); revealOnNextFrame() }
+    const onLoadedData = () => { updateCrop(); revealOnNextFrame() }
     const resizeObserver = new ResizeObserver(updateCrop)
     resizeObserver.observe(container)
-    element.addEventListener('loadedmetadata', updateCrop)
-    element.addEventListener('resize', updateCrop)
+    element.addEventListener('loadedmetadata', onVideoResize)
+    element.addEventListener('loadeddata', onLoadedData)
+    element.addEventListener('resize', onVideoResize)
+    element.addEventListener('emptied', onTrackMute)
+    feed.track.mediaStreamTrack.addEventListener('mute', onTrackMute)
+    feed.track.mediaStreamTrack.addEventListener('unmute', onTrackUnmute)
     updateCrop()
-      const resizeCheck = window.setInterval(() => {
-        const nextSize = `${element instanceof HTMLVideoElement ? element.videoWidth : 0}x${element instanceof HTMLVideoElement ? element.videoHeight : 0}`
-        if (nextSize !== lastSize) { lastSize = nextSize; updateCrop() }
-      }, 500)
+    revealOnNextFrame()
     return () => {
       disposed = true
-        window.clearInterval(resizeCheck)
+      if (element instanceof HTMLVideoElement && frameId && element.cancelVideoFrameCallback) element.cancelVideoFrameCallback(frameId)
       resizeObserver.disconnect()
-      element.removeEventListener('loadedmetadata', updateCrop)
-      element.removeEventListener('resize', updateCrop)
+      element.removeEventListener('loadedmetadata', onVideoResize)
+      element.removeEventListener('loadeddata', onLoadedData)
+      element.removeEventListener('resize', onVideoResize)
+      element.removeEventListener('emptied', onTrackMute)
+      feed.track.mediaStreamTrack.removeEventListener('mute', onTrackMute)
+      feed.track.mediaStreamTrack.removeEventListener('unmute', onTrackUnmute)
       feed.track.detach(element)
       element.remove()
     }

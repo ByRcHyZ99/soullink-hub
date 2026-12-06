@@ -34,16 +34,18 @@ function App() {
   const [liveRun, setLiveRun] = useState<Run | null>(null)
   const [liveMembers, setLiveMembers] = useState<LiveMember[]>([])
   const [livePokemon, setLivePokemon] = useState<LivePokemon[]>([])
+  const [liveDeathCounts, setLiveDeathCounts] = useState<{ user_id: string; dead_count: number }[]>([])
   const [liveLoading, setLiveLoading] = useState(Boolean(liveRunId))
 
   useEffect(() => {
     if (!liveRunId || !session || !supabase) return
     let active = true
     const loadLive = async () => {
-      const [runs, members, pokemon] = await Promise.all([
+      const [runs, members, pokemon, deaths] = await Promise.all([
         supabase!.rpc('get_my_runs'),
         supabase!.rpc('get_run_members', { p_run_id: liveRunId }),
         supabase!.from('player_pokemon').select('id,user_id,species_id,species_name,nickname,party_slot,status').eq('run_id', liveRunId),
+        supabase!.from('run_player_stats').select('user_id,dead_count').eq('run_id', liveRunId),
       ])
       if (!active) return
       const found = ((runs.data ?? []) as Run[]).find((item) => item.id === liveRunId)
@@ -53,11 +55,14 @@ function App() {
       else setLiveMembers((members.data ?? []) as LiveMember[])
       if (pokemon.error) setError(pokemon.error.message)
       else setLivePokemon((pokemon.data ?? []) as LivePokemon[])
+      if (deaths.error) setError(`Todeszähler: ${deaths.error.message}`)
+      else setLiveDeathCounts((deaths.data ?? []) as { user_id: string; dead_count: number }[])
       setLiveLoading(false)
     }
     void loadLive()
     const channel = supabase.channel(`live-window-${liveRunId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'player_pokemon', filter: `run_id=eq.${liveRunId}` }, () => { void loadLive() })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'run_player_stats', filter: `run_id=eq.${liveRunId}` }, () => { void loadLive() })
       .subscribe()
     return () => { active = false; void supabase!.removeChannel(channel) }
   }, [liveRunId, session])
@@ -234,7 +239,7 @@ function App() {
     if (!session) return <main className="loading-screen"><p>Bitte melde dich zuerst im Hauptfenster an.</p></main>
     if (liveLoading) return <main className="loading-screen"><div className="spinner" /><p>Live-Spielbereich wird geladen…</p></main>
     if (!liveRun) return <main className="loading-screen"><p>{error || 'Run konnte nicht geladen werden.'}</p></main>
-    return <main className="live-window"><GameOverlay runId={liveRun.id} runName={liveRun.name} game={liveRun.game} members={liveMembers} pokemon={livePokemon} userId={session.user.id} onManageTeam={() => window.opener?.focus()} onEncounters={() => window.opener?.focus()} /></main>
+    return <main className="live-window"><GameOverlay runId={liveRun.id} runName={liveRun.name} game={liveRun.game} members={liveMembers} pokemon={livePokemon} deathCounts={liveDeathCounts} userId={session.user.id} onManageTeam={() => window.opener?.focus()} onEncounters={() => window.opener?.focus()} /></main>
   }
 
   if (authMode === 'new-password') {

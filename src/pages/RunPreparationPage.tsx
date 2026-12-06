@@ -32,6 +32,7 @@ export function RunPreparationPage({ run, profile, email, userId, onBack, onSign
 }) {
   const [members, setMembers] = useState<RunMember[]>([])
   const [pokemon, setPokemon] = useState<PokemonRecord[]>([])
+  const [deathCounts, setDeathCounts] = useState<{ user_id: string; dead_count: number }[]>([])
   const [encounters, setEncounters] = useState<Encounter[]>([])
   const [rules, setRules] = useState<RunRule[]>(defaultRules)
   const [tab, setTab] = useState<Tab>('overview')
@@ -87,11 +88,12 @@ export function RunPreparationPage({ run, profile, email, userId, onBack, onSign
 
   const loadData = useCallback(async () => {
     if (!supabase) return
-    const [membersResult, pokemonResult, encountersResult, settingsResult] = await Promise.all([
+    const [membersResult, pokemonResult, encountersResult, settingsResult, deathsResult] = await Promise.all([
       supabase.rpc('get_run_members', { p_run_id: run.id }),
       supabase.from('player_pokemon').select('*').eq('run_id', run.id).order('party_slot', { ascending: true, nullsFirst: false }).order('created_at'),
       supabase.from('encounters').select('*').eq('run_id', run.id).order('created_at', { ascending: false }),
       supabase.from('run_settings').select('status, rules').eq('run_id', run.id).maybeSingle(),
+      supabase.from('run_player_stats').select('user_id,dead_count').eq('run_id', run.id),
     ])
     if (membersResult.error) setError(`Mitspielende: ${membersResult.error.message}`)
     else setMembers((membersResult.data ?? []) as RunMember[])
@@ -99,6 +101,8 @@ export function RunPreparationPage({ run, profile, email, userId, onBack, onSign
     else setPokemon((pokemonResult.data ?? []) as PokemonRecord[])
     if (encountersResult.error) setError(`Begegnungen: ${encountersResult.error.message}`)
     else setEncounters((encountersResult.data ?? []) as Encounter[])
+    if (deathsResult.error) setError(`Todeszähler: ${deathsResult.error.message}`)
+    else setDeathCounts((deathsResult.data ?? []) as { user_id: string; dead_count: number }[])
     if (settingsResult.error) setError(`Run-Einstellungen: ${settingsResult.error.message}`)
     else if (settingsResult.data) {
       const loadedRules = Array.isArray(settingsResult.data.rules) ? settingsResult.data.rules as RunRule[] : defaultRules
@@ -119,6 +123,7 @@ export function RunPreparationPage({ run, profile, email, userId, onBack, onSign
       .on('postgres_changes', { event: '*', schema: 'public', table: 'encounters', filter: `run_id=eq.${run.id}` }, () => { void loadData() })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'run_settings', filter: `run_id=eq.${run.id}` }, () => { void loadData() })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'run_players', filter: `run_id=eq.${run.id}` }, () => { void loadData() })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'run_player_stats', filter: `run_id=eq.${run.id}` }, () => { void loadData() })
       .subscribe()
     return () => { void client.removeChannel(channel) }
   }, [loadData, run.id])
@@ -339,6 +344,7 @@ export function RunPreparationPage({ run, profile, email, userId, onBack, onSign
             game={run.game}
             members={members}
             pokemon={pokemon}
+            deathCounts={deathCounts}
             userId={userId}
             onManageTeam={() => setTab('team')}
             onEncounters={() => setTab('encounters')}
