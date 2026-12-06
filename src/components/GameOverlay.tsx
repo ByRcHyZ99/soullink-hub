@@ -88,7 +88,6 @@ function OverlayPlayer({ runId, member, party, feeds, deathCount, local }: {
   local: boolean
 }) {
   const screenFeed = feeds.find((feed) => feed.name.startsWith('nds-source-'))
-  const screenLayout = screenFeed?.name.endsWith('vertical') ? 'vertical' : 'horizontal'
   const cameraFeed = feeds.find((feed) => feed.name === 'camera')
   const partySlots = useMemo(() => Array.from({ length: 6 }, (_, index) => party.find((entry) => entry.party_slot === index + 1)), [party])
   const [counterError, setCounterError] = useState('')
@@ -101,9 +100,9 @@ function OverlayPlayer({ runId, member, party, feeds, deathCount, local }: {
 
   return <article className="overlay-player">
     <header className="overlay-player-header"><div className="overlay-player-name"><span className="avatar">{member.username.slice(0, 1).toUpperCase()}</span><div><strong>{member.username}{local ? ' · DU' : ''}</strong><small>{party.length}/6 Pokémon im Team</small></div></div></header>
-    <div className="nds-main-screen"><FeedView feed={screenFeed} screenIndex={0} screenLayout={screenLayout} title="HAUPTBILDSCHIRM" empty="Warte auf den geteilten NDS-Bildschirm" /></div>
+    <div className="nds-main-screen"><FeedView feed={screenFeed} screenIndex={0} title="HAUPTBILDSCHIRM" empty="Warte auf den geteilten NDS-Bildschirm" /></div>
     <div className="overlay-party" aria-label={`Team von ${member.username}`}>{partySlots.map((entry, index) => <PartySlot key={index} pokemon={entry} />)}</div>
-    <div className="nds-bottom-row"><div className="nds-lower-screen"><FeedView feed={screenFeed} screenIndex={1} screenLayout={screenLayout} title="UNTERER NDS-BILDSCHIRM" empty="Der zweite Bildschirm erscheint hier" /></div><div className="nds-camera"><FeedView feed={cameraFeed} title="KAMERA" empty="Kamera noch nicht gestartet" /><div className="death-counter" aria-label={`${deathCount} tote Pokémon`}><span aria-hidden="true">🪦</span><strong>{deathCount}</strong><button type="button" title="Todeszähler verringern" aria-label="Todeszähler verringern" disabled={deathCount === 0} onClick={() => void adjustDeathCount(-1)}>−</button><button type="button" title="Todeszähler erhöhen" aria-label="Todeszähler erhöhen" onClick={() => void adjustDeathCount(1)}>+</button></div>{counterError && <span className="death-counter-error" role="status">{counterError}</span>}</div></div>
+    <div className="nds-bottom-row"><div className="nds-lower-screen"><FeedView feed={screenFeed} screenIndex={1} title="UNTERER NDS-BILDSCHIRM" empty="Der zweite Bildschirm erscheint hier" /></div><div className="nds-camera"><FeedView feed={cameraFeed} title="KAMERA" empty="Kamera noch nicht gestartet" /><div className="death-counter" aria-label={`${deathCount} tote Pokémon`}><span aria-hidden="true">🪦</span><strong>{deathCount}</strong><button type="button" title="Todeszähler verringern" aria-label="Todeszähler verringern" disabled={deathCount === 0} onClick={() => void adjustDeathCount(-1)}>−</button><button type="button" title="Todeszähler erhöhen" aria-label="Todeszähler erhöhen" onClick={() => void adjustDeathCount(1)}>+</button></div>{counterError && <span className="death-counter-error" role="status">{counterError}</span>}</div></div>
   </article>
 }
 
@@ -116,14 +115,14 @@ function PartySlot({ pokemon }: { pokemon?: Pokemon }) {
   </span>
 }
 
-function FeedView({ feed, title, empty, screenIndex, screenLayout }: { feed?: LiveFeed; title: string; empty: string; screenIndex?: 0 | 1; screenLayout?: 'horizontal' | 'vertical' }) {
+function FeedView({ feed, title, empty, screenIndex }: { feed?: LiveFeed; title: string; empty: string; screenIndex?: 0 | 1 }) {
   return <div className={`feed-view ${feed ? 'has-feed' : ''}`}>
-    {feed ? <TrackVideo feed={feed} screenIndex={screenIndex} screenLayout={screenLayout} /> : <div className="feed-empty"><Gamepad2 size={20} /><span>{empty}</span></div>}
+    {feed ? <TrackVideo feed={feed} screenIndex={screenIndex} /> : <div className="feed-empty"><Gamepad2 size={20} /><span>{empty}</span></div>}
     <span className="feed-label">{title}</span>
   </div>
 }
 
-function TrackVideo({ feed, screenIndex, screenLayout }: { feed: LiveFeed; screenIndex?: 0 | 1; screenLayout?: 'horizontal' | 'vertical' }) {
+function TrackVideo({ feed, screenIndex }: { feed: LiveFeed; screenIndex?: 0 | 1 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const container = containerRef.current
@@ -138,7 +137,7 @@ function TrackVideo({ feed, screenIndex, screenLayout }: { feed: LiveFeed; scree
     let disposed = false
     let frameId = 0
       const updateCrop = () => {
-      if (disposed || !(element instanceof HTMLVideoElement) || screenIndex === undefined || !screenLayout) return
+      if (disposed || !(element instanceof HTMLVideoElement) || screenIndex === undefined) return
       const sourceWidth = element.videoWidth
       const sourceHeight = element.videoHeight
       const box = container.getBoundingClientRect()
@@ -153,24 +152,21 @@ function TrackVideo({ feed, screenIndex, screenLayout }: { feed: LiveFeed; scree
         element.style.opacity = '0'
         return
       }
-      const vertical = screenLayout === 'vertical'
-      const combinedAspect = vertical ? 2 / 3 : 8 / 3
+      const combinedAspect = 8 / 3
       const sourceAspect = sourceWidth / sourceHeight
       // For horizontal melonDS, keep the full captured width. Cropping the
       // combined frame to 8:3 trims both outer edges when the emulator window
       // itself is wider, cutting off the battle UI. If the capture is taller,
       // trim only outer letterboxing vertically; otherwise contain the whole
       // frame in the 4:3 screen viewport.
-      const cropOuterSides = vertical && sourceAspect > combinedAspect
-      const cropOuterBars = !vertical && sourceAspect < combinedAspect
-      const regionWidth = cropOuterSides ? Math.floor(sourceHeight * combinedAspect) : sourceWidth
+      const cropOuterBars = sourceAspect < combinedAspect
+      const regionWidth = sourceWidth
       const regionHeight = cropOuterBars ? Math.floor(sourceWidth / combinedAspect) : sourceHeight
-      const regionX = Math.floor((sourceWidth - regionWidth) / 2)
       const regionY = Math.floor((sourceHeight - regionHeight) / 2)
-      const cropWidth = vertical ? regionWidth : Math.floor(regionWidth / 2)
-      const cropHeight = vertical ? Math.floor(regionHeight / 2) : regionHeight
-      const cropX = vertical ? regionX : regionX + cropWidth * screenIndex
-      const cropY = vertical ? regionY + cropHeight * screenIndex : regionY
+      const cropWidth = Math.floor(regionWidth / 2)
+      const cropHeight = regionHeight
+      const cropX = cropWidth * screenIndex
+      const cropY = regionY
       // Keep every DS screen at its native 4:3 proportion. The previous
       // cover scale cropped the top/bottom whenever the overlay card was wide.
       const scale = Math.min(box.width / cropWidth, box.height / cropHeight)
@@ -225,7 +221,7 @@ function TrackVideo({ feed, screenIndex, screenLayout }: { feed: LiveFeed; scree
       feed.track.detach(element)
       element.remove()
     }
-  }, [feed.track, screenIndex, screenLayout])
+  }, [feed.track, screenIndex])
   return <div className="feed-video-container" ref={containerRef} />
 }
 
