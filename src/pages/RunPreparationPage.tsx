@@ -265,8 +265,7 @@ export function RunPreparationPage({ run, profile, email, userId, onBack, onSign
 
   async function leaveRun() {
     if (!supabase || isOwner) return
-    if (runStatus === 'active') return
-    if (!window.confirm(`„${run.name}“ wirklich verlassen? Deine Pokémon und Begegnungen aus dieser noch nicht gestarteten Lobby werden entfernt.`)) return
+    if (!window.confirm(`„${run.name}“ wirklich verlassen? Deine Pokémon und Begegnungen in diesem Run werden entfernt.`)) return
     setSaving(true)
     setError('')
     const { error: leaveError } = await supabase.rpc('leave_run', { p_run_id: run.id })
@@ -306,7 +305,7 @@ export function RunPreparationPage({ run, profile, email, userId, onBack, onSign
       <header className="topbar"><div className="breadcrumb"><button type="button" onClick={onBack}>Meine Runs</button><span>/</span><strong>{run.name}</strong></div><div className="connection"><i /> {tab === 'play' ? 'RUN LÄUFT' : 'LOBBY'}</div></header>
       <div className="page-content preparation-page">
         <button type="button" className="detail-back" onClick={onBack}><ArrowLeft size={15} /> Zurück zu meinen Runs</button>
-        <div className="run-detail-heading"><div><span className="eyebrow">{tab === 'play' ? 'ABENTEUER AKTIV' : 'RUN LOBBY'}</span><h1>{run.name}</h1><p className="muted">{run.game} · {members.length} {members.length === 1 ? 'Mitglied' : 'Mitglieder'} · Code {run.join_code}</p></div><div className="run-heading-actions">{isOwner && runStatus === 'lobby' ? <button className="button button-danger" type="button" onClick={() => void closeRun()} disabled={saving}><Trash2 size={15} />{saving ? 'Wird geschlossen…' : 'Lobby dauerhaft löschen'}</button> : !isOwner && runStatus === 'lobby' ? <button className="button button-secondary" type="button" onClick={() => void leaveRun()} disabled={saving}><LogOut size={15} />{saving ? 'Wird verlassen…' : 'Lobby verlassen'}</button> : null}<div className="welcome-mark"><Swords size={30} /></div></div></div>
+        <div className="run-detail-heading"><div><span className="eyebrow">{tab === 'play' ? 'ABENTEUER AKTIV' : 'RUN LOBBY'}</span><h1>{run.name}</h1><p className="muted">{run.game} · {members.length} {members.length === 1 ? 'Mitglied' : 'Mitglieder'} · Code {run.join_code}</p></div><div className="run-heading-actions">{isOwner ? <button className="button button-danger" type="button" onClick={() => void closeRun()} disabled={saving}><Trash2 size={15} />{saving ? 'Wird gelöscht…' : 'Run dauerhaft löschen'}</button> : <button className="button button-secondary" type="button" onClick={() => void leaveRun()} disabled={saving}><LogOut size={15} />{saving ? 'Wird verlassen…' : 'Run verlassen'}</button>}<div className="welcome-mark"><Swords size={30} /></div></div></div>
         {error && <div className="notice error" role="alert">{error}</div>}{liveWindowError && <div className="notice error" role="alert">{liveWindowError}</div>}
         {notice && <div className="notice success" role="status">{notice}<button type="button" onClick={() => setNotice('')}>×</button></div>}
         <nav className="prep-tabs" aria-label="Run-Bereiche">{navItems.map((item) => <button key={item.id} type="button" className={tab === item.id ? 'selected' : ''} onClick={() => setTab(item.id)}><item.icon size={15} />{item.label}</button>)}</nav>

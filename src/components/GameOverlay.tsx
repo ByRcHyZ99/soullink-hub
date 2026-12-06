@@ -20,9 +20,6 @@ export function GameOverlay({ runId, runName, game, members, pokemon, deathCount
 }) {
   const { feeds, status, error, connect, disconnect, startCamera, stopCamera, startScreenShare, stopScreenShare } = useLiveKit(runId)
   const [actionError, setActionError] = useState('')
-  // The user's melonDS setup shows its screens side-by-side. Let them change
-  // this before sharing if their emulator layout is different.
-  const [screenLayout, setScreenLayout] = useState<'auto' | 'vertical' | 'horizontal'>('horizontal')
   const rootRef = useRef<HTMLElement>(null)
   const isConnected = status === 'connected'
   const ownFeeds = feeds.filter((feed) => feed.identity === userId)
@@ -38,7 +35,7 @@ export function GameOverlay({ runId, runName, game, members, pokemon, deathCount
   async function toggleScreen() {
     setActionError('')
     if (ownScreen) await stopScreenShare()
-    else await startScreenShare(screenLayout)
+    else await startScreenShare('horizontal')
   }
 
   async function toggleFullscreen() {
@@ -56,7 +53,7 @@ export function GameOverlay({ runId, runName, game, members, pokemon, deathCount
       <div className="overlay-actions">
         <span className={`overlay-connection ${isConnected ? 'connected' : ''}`}>{isConnected ? <><Wifi size={14} /> LIVE VERBUNDEN</> : <><WifiOff size={14} /> NICHT VERBUNDEN</>}</span>
         {!isConnected ? <button className="button button-primary" type="button" onClick={() => void connect()} disabled={status === 'connecting'}><Link2 size={15} />{status === 'connecting' ? 'Verbindet…' : 'Live-Raum verbinden'}</button> : <>
-          {!ownScreen && <select className="overlay-split-select" aria-label="Anordnung der NDS-Bildschirme" value={screenLayout} onChange={(event) => setScreenLayout(event.target.value as typeof screenLayout)}><option value="horizontal">DS-Bildschirme: Nebeneinander</option><option value="vertical">DS-Bildschirme: Übereinander</option><option value="auto">DS-Bildschirme: Automatisch</option></select>}
+          {!ownScreen && <span className="overlay-split-label">DS-Bildschirme: Nebeneinander</span>}
           <button className={`button ${ownScreen ? 'button-primary' : 'button-secondary'}`} type="button" onClick={() => void toggleScreen()}><MonitorUp size={15} />{ownScreen ? 'Bildschirm stoppen' : 'NDS-Bildschirm teilen'}</button>
           <button className={`button ${ownCamera ? 'button-primary' : 'button-secondary'}`} type="button" onClick={() => void toggleCamera()}>{ownCamera ? <CameraOff size={15} /> : <Camera size={15} />}{ownCamera ? 'Kamera stoppen' : 'Kamera starten'}</button>
           <button className="icon-button overlay-fullscreen" type="button" title="Vollbild" onClick={() => void toggleFullscreen()}><Expand size={16} /></button>
@@ -66,7 +63,7 @@ export function GameOverlay({ runId, runName, game, members, pokemon, deathCount
     </header>
 
     {(error || actionError) && <div className="notice error overlay-error" role="alert">{actionError || error}</div>}
-    <div className="overlay-help"><MonitorUp size={14} /> Teile im Browser-Auswahldialog nur das melonDS-Fenster (nicht den gesamten Monitor), damit kein Overlay-Spiegel entsteht. Wähle die Anordnung deiner beiden DS-Bildschirme.</div>
+    <div className="overlay-help"><MonitorUp size={14} /> Teile im Browser-Auswahldialog nur das melonDS-Fenster mit horizontal angeordneten DS-Bildschirmen, nicht den gesamten Monitor.</div>
 
     <div className="overlay-players">
       {members.map((member) => {
@@ -97,7 +94,7 @@ function OverlayPlayer({ runId, member, party, feeds, deathCount, local }: {
   async function adjustDeathCount(delta: -1 | 1) {
     if (!supabase) return
     setCounterError('')
-    const { error: rpcError } = await supabase.rpc('adjust_death_count', { p_run_id: runId, p_delta: delta })
+    const { error: rpcError } = await supabase.rpc('adjust_death_count', { p_run_id: runId, p_user_id: member.user_id, p_delta: delta })
     if (rpcError) setCounterError('Todeszähler nicht gespeichert. Datenbankmigration ausführen.')
   }
 
@@ -113,8 +110,7 @@ function PartySlot({ pokemon }: { pokemon?: Pokemon }) {
   if (!pokemon) return <span className="party-empty-slot"><i className="pokeball-icon" /></span>
   return <span className={`party-pokemon ${pokemon.status === 'dead' ? 'dead' : ''}`} title={`${pokemon.nickname || pokemon.species_name || 'Pokémon'}${pokemon.status === 'dead' ? ' · Besiegt' : ''}`}>
     <PokemonArtwork name={pokemon.species_name} pokedexId={pokemon.species_id} />
-    <small>{pokemon.nickname || pokemon.species_name || `#${pokemon.species_id ?? ''}`}</small>
-    <span className="party-details">{pokemon.species_name || 'Pokémon'}{pokemon.status === 'dead' ? ' · Besiegt' : ''}</span>
+    <span className="party-details">{pokemon.nickname || pokemon.species_name || 'Pokémon'}{pokemon.status === 'dead' ? ' · Besiegt' : ''}</span>
     {pokemon.status === 'dead' && <i className="party-dead-mark" aria-label="Besiegt">†</i>}
   </span>
 }
@@ -167,11 +163,13 @@ function TrackVideo({ feed, screenIndex, screenLayout }: { feed: LiveFeed; scree
       const cropHeight = vertical ? Math.floor(regionHeight / 2) : regionHeight
       const cropX = vertical ? regionX : regionX + cropWidth * screenIndex
       const cropY = vertical ? regionY + cropHeight * screenIndex : regionY
-      const scale = Math.max(box.width / cropWidth, box.height / cropHeight)
+      // Keep every DS screen at its native 4:3 proportion. The previous
+      // cover scale cropped the top/bottom whenever the overlay card was wide.
+      const scale = Math.min(box.width / cropWidth, box.height / cropHeight)
       element.style.width = `${sourceWidth * scale}px`
       element.style.height = `${sourceHeight * scale}px`
-      element.style.left = `${-cropX * scale}px`
-      element.style.top = `${-cropY * scale}px`
+      element.style.left = `${(box.width - sourceWidth * scale) / 2 - cropX * scale}px`
+      element.style.top = `${(box.height - sourceHeight * scale) / 2 - cropY * scale}px`
       element.style.maxWidth = 'none'
       element.style.maxHeight = 'none'
       element.style.objectFit = 'fill'
