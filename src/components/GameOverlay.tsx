@@ -172,8 +172,11 @@ function TrackVideo({ feed, screenIndex }: { feed: LiveFeed; screenIndex?: 0 | 1
       const scale = Math.min(box.width / cropWidth, box.height / cropHeight)
       element.style.width = `${sourceWidth * scale}px`
       element.style.height = `${sourceHeight * scale}px`
-      element.style.left = `${(box.width - sourceWidth * scale) / 2 - cropX * scale}px`
-      element.style.top = `${(box.height - sourceHeight * scale) / 2 - cropY * scale}px`
+      // Center the selected screen crop in its viewport, then offset the full
+      // video so that cropX/cropY lands there. Centering the entire video here
+      // showed the seam between both DS screens in the main-screen viewport.
+      element.style.left = `${(box.width - cropWidth * scale) / 2 - cropX * scale}px`
+      element.style.top = `${(box.height - cropHeight * scale) / 2 - cropY * scale}px`
       element.style.maxWidth = 'none'
       element.style.maxHeight = 'none'
       element.style.objectFit = 'fill'
